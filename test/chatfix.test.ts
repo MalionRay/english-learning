@@ -17,21 +17,26 @@ test("提示：不再規定糾正只能寫在文字卡片；回覆格式有 styl
 		assert.match(s, /"style": "recast" \| "tip" \| "retry" \| "silent"/, lang);
 		assert.match(s, /"focus": /, lang);
 		assert.match(s, /"retryResult": null \| "ok" \| "again" \| "skip"/, lang);
-		assert.match(s, /except when you say a corrected version back/, lang);
+		assert.match(s, /except when pointing out a mistake or saying a corrected version back/, lang);
+		assert.match(s, /do NOT put "怎麼說" itself as the phrase/, lang);
+		assert.match(s, /teach it out loud inside "reply"/, lang);
 	}
 });
 
 test("糾正的指示：依糾正方式、程度、語言與上一則的狀態", () => {
 	const kid = fixPrompt("auto", "kid", "en");
 	assert.match(kid, /fix AT MOST ONE thing out loud/);
-	assert.match(kid, /prefer "recast" and "retry"/);
+	assert.match(kid, /gently point it out out loud with "tip"/);
+	assert.match(kid, /Never use "silent" or hide a real mistake in "recast"/);
 	assert.doesNotMatch(kid, /previous reply asked them/);
-	assert.match(fixPrompt("auto", "adult", "en"), /wrong word choice → "tip"/);
+	const adult = fixPrompt("auto", "adult", "en");
+	assert.match(adult, /point it out out loud with "tip"/);
+	assert.match(adult, /Never use "silent" or hide a real mistake in "recast"/);
 	assert.match(fixPrompt("recast", "kid", "en"), /Only use "recast".*never ask them to say it again/);
-	assert.match(fixPrompt("tip", "adult", "en"), /Always point at the most important mistake with "tip"/);
-	// 西班牙文、日文：例子是英文，照樣用那個語言做；日文初學者少用一句話提醒
+	assert.match(fixPrompt("tip", "adult", "en"), /Always point out the most important mistake out loud with "tip"/);
+	// 西班牙文、日文：例子是英文，照樣用那個語言做；日文初學者提醒要簡短溫和
 	assert.match(fixPrompt("auto", "adult", "es"), /do the same in Spanish/);
-	assert.match(fixPrompt("auto", "adult", "ja"), /beginner in Japanese: prefer "recast" and "retry"/);
+	assert.match(fixPrompt("auto", "adult", "ja"), /beginner in Japanese: keep "tip" very short and gentle/);
 	// 上一則請他再說一次：告訴 AI 目標，這一則判斷有沒有改對，而且不能又要求一次
 	const pending = fixPrompt("auto", "kid", "en", { retryTarget: "I like playing soccer.", retryFocus: "playing" });
 	assert.match(pending, /The target: "I like playing soccer\." \(the part that was fixed: "playing"\)/);
@@ -196,7 +201,7 @@ test("糾正方式照這位使用者的設定；開始畫面可以改，改了�
 	sel.dispatchEvent(new (window as any).Event("change"));
 	await new Promise((r) => setTimeout(r, 0));
 	assert.deepEqual(prefs, [["kid", "correction", "tip"]]);
-	assert.match(row.textContent!, /每個錯都用一句話提醒/);
+	assert.match(row.textContent!, /每個錯都直接指出並教你怎麼說/);
 	await view.startNew(FREE, undefined, false);
 	assert.match(systems[0], /Only use "recast"/, "送出時用這位使用者的設定（這個假的設定一直是 recast）");
 });
