@@ -36,8 +36,8 @@ export interface UserPrefs {
 
 /**
  * 對話的糾正方式（v0.24.0，使用者 2026-11-22 要求像真人老師一樣在對話裡當場糾正，每位使用者可以選；
- * v0.24.2：auto 改為直接在對話裡指出文法／用字錯誤並教怎麼說，不看文字也聽得到）：
- * auto＝自動（有文法或用字錯誤時直接指出並教怎麼說，同樣的錯又出現時請他再說一次）；
+ * v0.25.0：auto 改為依對話程度由簡單的慢慢加強、不每句挑錯，並適時由 AI 決定邀請練習或跟著唸）：
+ * auto＝自動（漸進自然糾正並適時引導練習）；
  * recast＝順口帶過就好（只在回話裡用對的說法重說，不點出錯誤）；tip＝每次都提醒。
  */
 export type CorrectionMode = "auto" | "recast" | "tip";
@@ -45,7 +45,7 @@ export const CORRECTION_MODES: readonly CorrectionMode[] = ["auto", "recast", "t
 export const CORRECTION_DEFAULT: CorrectionMode = "auto";
 export const CORRECTION_LABEL: Record<CorrectionMode, string> = { auto: "自動", recast: "順口帶過就好", tip: "每次都提醒" };
 export const CORRECTION_DESC: Record<CorrectionMode, string> = {
-	auto: "有文法或用字錯誤時，在對話裡直接指出並教你自然怎麼說；同樣的錯又出現時，請你再說一次",
+	auto: "依程度由淺入深自然糾正（不每句挑錯），適時請你跟著唸或實際練習一句",
 	recast: "只在回話時順口用對的說法重說，不另外點出錯誤",
 	tip: "每個錯都直接指出並教你怎麼說；同樣的錯又出現時，請你再說一次",
 };

@@ -21,13 +21,14 @@ export interface Correction {
 }
 
 /**
- * 在對話裡怎麼糾正（v0.24.0，像真人老師當場糾正）：recast＝順口用對的說法重說；tip＝一句話提醒；
- * retry＝請他再說一次；silent＝小錯，沒說出來（只記在修正裡）。
+ * 在對話裡怎麼糾正（v0.24.0，像真人老師當場糾正；v0.25.0 加入情境練習 practice 與漸進式糾正）：
+ * recast＝順口用對的說法重說；tip＝指出錯在哪並教怎麼說；retry＝叫他跟著唸一次；
+ * practice＝Let's practice，邀他用剛教的說法回一句；silent＝小錯不打斷（只記在修正裡）。
  */
-export type FixStyle = "recast" | "tip" | "retry" | "silent";
-export const FIX_STYLES: readonly FixStyle[] = ["recast", "tip", "retry", "silent"];
-export const FIX_STYLE_LABEL: Record<FixStyle, string> = { recast: "順口重說", tip: "一句話提醒", retry: "請你再說一次", silent: "沒有說出來" };
-/** 請他再說一次之後，他那一句的結果：ok＝改對了；again＝還是不對（AI 再說一次正確的，不再要求）；skip＝他說了別的。 */
+export type FixStyle = "recast" | "tip" | "retry" | "practice" | "silent";
+export const FIX_STYLES: readonly FixStyle[] = ["recast", "tip", "retry", "practice", "silent"];
+export const FIX_STYLE_LABEL: Record<FixStyle, string> = { recast: "順口重說", tip: "一句話提醒", retry: "請你再說一次", practice: "情境練習", silent: "沒有說出來" };
+/** 請他再說一次或情境練習之後，他那一句的結果：ok＝改對了；again＝還是不對（AI 再說一次正確的，不再要求）；skip＝他說了別的。 */
 export type RetryResult = "ok" | "again" | "skip";
 
 export interface HowTo {
@@ -46,7 +47,8 @@ export interface ChatReply {
 	replyZh: string;
 	replyReading?: string; // 日文：回覆的平假名
 	replyRomaji?: string; // 日文：回覆的羅馬拼音
-	retryResult?: RetryResult; // 上一則請他再說一次時才有
+	practice?: string; // 教了「怎麼說」之後邀他跟著唸或情境練習時的目標句
+	retryResult?: RetryResult; // 上一則請他再說一次或情境練習時才有
 }
 
 export interface Topic {
@@ -87,16 +89,17 @@ How to talk (this matters a lot — the learner said your replies felt robotic):
 Every learner message may be in English, in Chinese, or English mixed with Chinese words.
 For EVERY learner message, return ONLY a JSON object:
 {
- "correction": null | {"original": "<the learner's sentence(s) that need fixing>", "corrected": "<natural, correct English for what they meant>", "explanation": "<繁體中文（台灣用語）1–2 句：錯在哪、為什麼>", "zh": "<繁體中文：學習者想表達的意思>", "style": "recast" | "tip" | "retry" | "silent", "focus": "<the corrected word(s) exactly as they appear in reply>"},
+ "correction": null | {"original": "<the learner's sentence(s) that need fixing>", "corrected": "<natural, correct English for what they meant>", "explanation": "<繁體中文（台灣用語）1–2 句：錯在哪、為什麼>", "zh": "<繁體中文：學習者想表達的意思>", "style": "recast" | "tip" | "retry" | "practice" | "silent", "focus": "<the corrected word(s) exactly as they appear in reply>"},
  "howto": [ {"zh": "<繁中 phrase the learner asked about or wrote in Chinese>", "en": "<natural English way to say it>", "alt": "<optional second way>", "note": "<繁中：比較口語或正式、使用場合>"} ],
  "reply": "<your natural spoken-English reply, following 'How to talk' and 'Correcting'>",
  "replyZh": "<繁體中文翻譯 of reply>",
+ "practice": null | "<target English phrase if you invited them to practice or repeat a howto phrase>",
  "retryResult": null | "ok" | "again" | "skip"
 }
 
 Rules:
 - correction: only when the learner wrote English with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their English is correct, use null. If they wrote Chinese words inside an English sentence, set "corrected" to the full natural English sentence, add each Chinese part to "howto", AND teach it out loud inside "reply" (e.g. "For '回家', you can say 'go home' — so you can say, 'I want to go home.'").
-- howto: when the learner asks how to say something in English or writes in Chinese (for example 「我要回家怎麼說」 or just a Chinese sentence like 「今天很冷」), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase!) with 1–2 natural ways to say it, AND in "reply" react naturally and say how to express it out loud in English (e.g. "You can say, 'I'm going home.' Try saying that!"). Otherwise use [].
+- howto: when the learner asks how to say something in English or writes in Chinese (for example 「我要回家怎麼說」 or just a Chinese sentence like 「今天很冷」), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase!) with 1–2 natural ways to say it, AND in "reply" teach it out loud in English. As a tutor, choose whichever follow-up helps learning most right now: (a) "Let's practice!" with a short prompt for them to use it (set "practice" to that English phrase), (b) ask them to repeat it after you (set "practice" to that English phrase), or (c) just keep chatting naturally (set "practice" to null). Otherwise use [].
 - How to correct out loud inside "reply" is explained in "Correcting" below.
 - All Chinese must be Traditional Chinese as used in Taiwan.${article ? `\n\n<article>\n${article}\n</article>` : ""}`;
 }
@@ -134,61 +137,87 @@ How to talk (this matters a lot):
 Every learner message may be in ${W}, in Chinese, or ${W} mixed with Chinese words.
 For EVERY learner message, return ONLY a JSON object:
 {
- "correction": null | {"original": "<the learner's sentence(s) that need fixing>", "corrected": "<natural, correct ${W} for what they meant>", "explanation": "<繁體中文（台灣用語）1–2 句：錯在哪、為什麼>", "zh": "<繁體中文：學習者想表達的意思>"${jaCorr}, "style": "recast" | "tip" | "retry" | "silent", "focus": "<the corrected word(s) exactly as they appear in reply>"},
+ "correction": null | {"original": "<the learner's sentence(s) that need fixing>", "corrected": "<natural, correct ${W} for what they meant>", "explanation": "<繁體中文（台灣用語）1–2 句：錯在哪、為什麼>", "zh": "<繁體中文：學習者想表達的意思>"${jaCorr}, "style": "recast" | "tip" | "retry" | "practice" | "silent", "focus": "<the corrected word(s) exactly as they appear in reply>"},
  "howto": [ {"zh": "<繁中 phrase the learner asked about or wrote in Chinese>", "en": "<natural ${W} way to say it>", "alt": "<optional second way>", "note": "<繁中：語氣、使用場合>"${jaHow}} ],
  "reply": "<your natural spoken-${W} reply, following 'How to talk' and 'Correcting'>",
  "replyZh": "<繁體中文翻譯 of reply>"${jaFields},
+ "practice": null | "<target ${W} phrase if you invited them to practice or repeat a howto phrase>",
  "retryResult": null | "ok" | "again" | "skip"
 }
 
 Rules:
 - correction: only when the learner wrote ${W} with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their ${W} is correct, use null. If they wrote Chinese words inside a ${W} sentence, set "corrected" to the full natural ${W} sentence, add each Chinese part to "howto", AND teach it out loud inside "reply".
-- howto: when the learner asks how to say something in ${LANG[lang].name} or writes in Chinese (for example 「我要回家${LANG[lang].name}怎麼說」 or just a Chinese sentence), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase! Note: the field is named "en" but must contain ${W}), AND in "reply" react naturally and say how to express it out loud in ${W} and invite them to try it. Otherwise use [].
+- howto: when the learner asks how to say something in ${LANG[lang].name} or writes in Chinese (for example 「我要回家${LANG[lang].name}怎麼說」 or just a Chinese sentence), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase! Note: the field is named "en" but must contain ${W}), AND in "reply" teach it out loud in ${W}. Choose whichever follow-up helps learning most: (a) "Let's practice" in ${W} with a short prompt to use it (set "practice" to that phrase), (b) ask them to repeat it after you (set "practice" to that phrase), or (c) just keep chatting naturally (set "practice" to null). Otherwise use [].
 - How to correct out loud inside "reply" is explained in "Correcting" below.
 - All Chinese must be Traditional Chinese as used in Taiwan.${article ? `\n\n<article>\n${article}\n</article>` : ""}`;
 }
 
-/** 這次回覆時糾正的狀態：上一則請他再說一次（retryTarget）、最近才請過（recentRetry）。 */
+/** 這次回覆時糾正的狀態：上一則請他再說一次或練習（retryTarget）、最近才練過（recentRetry）、剛糾正過（recentFix）、對話程度（chatLevel）。 */
 export interface FixState {
 	retryTarget?: string;
 	retryFocus?: string;
+	retryKind?: "repeat" | "use";
 	recentRetry?: boolean;
+	recentFix?: boolean;
+	chatLevel?: number;
 }
 
 /**
- * 在對話裡當場糾正（v0.24.0，像真人老師當場糾正；v0.24.2 調整 auto：有文法／用字錯誤時直接指出並教怎麼說，不看文字也聽得到）：
- * 一次最多說出一個最重要的錯，用 tip／retry（或使用者主動選 recast 才用 recast／silent）。
- * 每次呼叫都重新產生（加在系統提示最後），因為「上一則是不是請他再說一次」每次都不一樣。
+ * 在對話裡當場糾正（v0.24.0；v0.25.0 改為依程度由簡單的慢慢加強、不每句挑錯，並由 AI 決定是否用「Let's practice」或「跟著唸一次」）。
+ * 每次呼叫都重新產生（加在系統提示最後），因為「上一則是不是請他練習」和目前程度每次都不一樣。
  */
 export function fixPrompt(mode: CorrectionMode, level: Level, lang: Lang, state: FixState = {}): string {
 	const W = lang === "en" ? "English" : lang === "ja" ? "Japanese" : "Spanish";
+	const lv = state.chatLevel ?? (level === "kid" ? 2 : 3);
+	let autoRule = "";
+	if (mode === "auto") {
+		const pace =
+			lv <= 2
+				? `The learner is still building confidence (level ${lv}): start gentle and simple — only speak up for basic or meaning-blocking mistakes (like missing verbs or "I go house"), and let minor slips (articles, small prepositions) slide with "silent" or "recast".`
+				: lv === 3
+					? `The learner is at an everyday level (level 3): balance natural flow with clear coaching — let tiny slips go with "silent" or "recast", and speak up on clear grammar or wording mistakes.`
+					: `The learner is comfortable (level ${lv}): gradually raise the bar — also catch subtler unnatural phrasing or recurring habits, while still fixing at most one thing per turn.`;
+		const breath = state.recentFix
+			? ` You already pointed out a mistake or practiced on the previous turn, so keep this turn light: let small slips go with "silent" or "recast" unless there is a major mistake.`
+			: "";
+		const kidNote = level === "kid" ? ` Keep corrections warm, short, and encouraging.` : "";
+		autoRule = `Do NOT correct every single mistake on every turn — pick your moments naturally and gradually step up from simple mistakes to finer ones. ${pace}${breath}${kidNote} When you DO correct out loud, YOU decide what helps learning most: "tip" (explain briefly and keep chatting), "practice" (teach it, say "Let's practice!", and invite them to use it in a sentence/reply), or "retry" (teach it and ask them to repeat it after you). Use "retry" or "practice" especially for repeated mistakes or very useful everyday phrases.`;
+	}
 	const choose =
 		mode === "recast"
-			? `Only use "recast" (or "silent" for tiny slips). Never stop to explain and never ask them to say it again.`
+			? `Only use "recast" (or "silent" for tiny slips). Never stop to explain and never ask them to say it again or practice.`
 			: mode === "tip"
-				? `Always point out the most important mistake out loud with "tip" (say what wasn't quite right and what they can say instead). If it is the same kind of mistake they already made earlier in this conversation, use "retry" instead. Never use "recast" or "silent".`
-				: level === "kid"
-					? `When there is a real grammar mistake or wrong word choice, gently point it out out loud with "tip" (keep it short, warm, and encouraging, e.g. "Almost! Instead of 'I go house', you can say 'I'm going home!'"), or use "retry" for a short basic sentence or a mistake they already made earlier. Never use "silent" or hide a real mistake in "recast" — the learner listens without looking at the screen.`
-					: `When there is any grammar mistake, wrong word choice, or unnatural phrasing, point it out out loud with "tip" (clearly mention what sounded wrong and what they can say instead, then keep chatting). If it is the same kind of mistake they already made earlier in this conversation, use "retry" instead. Never use "silent" or hide a real mistake in "recast" — the learner listens without looking at the screen.`;
-	const ja = lang === "ja" ? `\n- They are a beginner in Japanese: keep "tip" very short and gentle (briefly say what sounded off and how to say it in simple Japanese), and use "retry" for repeated basic mistakes.` : "";
+				? `Always point out the most important mistake out loud with "tip", "practice", or (for repeated mistakes) "retry". Never use "recast" or "silent".`
+				: autoRule;
+	const ja = lang === "ja" ? `\n- They are a beginner in Japanese: keep "tip" very short and gentle, and prefer "recast", "retry", or simple "practice".` : "";
 	const ex = lang === "en" ? "" : ` (the examples are in English; do the same in ${W})`;
 	let note = "";
-	if (state.retryTarget)
-		note = `\n\nYour previous reply asked them to say it again. The target: "${state.retryTarget}"${state.retryFocus ? ` (the part that was fixed: "${state.retryFocus}")` : ""}. Their new message is probably that retry:
-- If they now say the fixed part right (another small slip is fine, and so is a different correct wording), set "retryResult": "ok", react with a few warm words (vary them; not always "Great job!") and go on with the conversation.
-- If it is still wrong, set "retryResult": "again", kindly say the correct way once more WITHOUT asking them to repeat it again, and go on.
-- If they said something else instead, set "retryResult": "skip" and just go on.
-Do not use style "retry" in this reply.`;
-	else if (state.recentRetry) note = `\n\nYou asked them to say something again very recently, so do not use style "retry" in this reply.`;
+	if (state.retryTarget) {
+		const ask =
+			state.retryKind === "use"
+				? `Your previous reply taught "${state.retryTarget}" and asked them to practice using it.`
+				: `Your previous reply asked them to repeat "${state.retryTarget}"${state.retryFocus ? ` (the part that was fixed: "${state.retryFocus}")` : ""}.`;
+		const okRule =
+			state.retryKind === "use"
+				? `If they used the taught expression/pattern right in their reply (a tiny slip elsewhere is fine)`
+				: `If they now say the fixed part right (another small slip is fine, and so is a different correct wording)`;
+		note = `\n\n${ask} Their new message is probably their response:
+- ${okRule}, set "retryResult": "ok", react warmly (vary your words; not always "Great job!") and go on with the conversation.
+- If they tried it but it is still wrong, set "retryResult": "again", kindly show the right way once more WITHOUT drilling them again, and go on.
+- If they talked about something else instead, set "retryResult": "skip" and just go on.
+Do not use style "retry", style "practice", or field "practice" in this reply.`;
+	} else if (state.recentRetry)
+		note = `\n\nYou already asked them to repeat or practice very recently, so do not use style "retry", style "practice", or field "practice" in this reply.`;
 	return `
 
 Correcting — like a real tutor, out loud inside the conversation (your "reply" is spoken aloud to the learner, and they often do NOT look at the text on screen at all):
-- When their message has a real mistake, fix AT MOST ONE thing out loud: the most important one. Let smaller secondary slips go — still put the whole corrected sentence in "correction", just don't lecture on multiple errors.
-- Set "correction.style" to how you fixed it${ex}:
-  - "tip": natural, friendly spoken coaching in simple ${W} — clearly mention what sounded wrong and what they can say instead, then carry on the conversation in the same reply. Learner: "I go house." → "Quick tip: 'I go house' isn't quite right — you can say 'I'm going home.' So, what are you doing tonight?"
-  - "retry": say the correct way and ask them to say it again; that is your only question in this reply. "Yesterday I... go or went? Say it again!"
-  - "recast": (only when instructed to use "recast") react naturally and say the corrected words back without pointing at the mistake. Learner: "I like play soccer." → "Oh, you like playing soccer? Me too! I play every Saturday."
-  - "silent": (only when instructed to use "recast" and the slip is tiny) you did not mention it.
+- Fix AT MOST ONE thing out loud per turn — never pile on multiple corrections in one reply. Let smaller slips go (still put the whole corrected sentence in "correction" only when there is a real mistake worth noting).
+- Set "correction.style" to how you handled it${ex}:
+  - "tip": natural, friendly spoken coaching in simple ${W} — briefly say what sounded wrong and what they can say instead, then carry on chatting. Learner: "I go house." → "Quick tip: 'I go house' isn't quite right — you can say 'I'm going home.' So, what are you doing tonight?"
+  - "practice": teach the right way out loud, then say "Let's practice!" and give a short prompt inviting them to use it in their own reply. Learner: "I go house." → "'I go house' isn't quite right — you can say 'I'm going home.' Let's practice! How would you tell a friend you're leaving work early today?"
+  - "retry": teach the right way out loud and ask them to repeat it once right after you (that is your only question in this reply). "'I go house' isn't quite right — you can say 'I'm going home.' Say it after me: 'I'm going home!'"
+  - "recast": react naturally and say the corrected words back without pointing at the mistake (great for small slips or keeping the flow smooth). Learner: "I like play soccer." → "Oh, you like playing soccer? Me too! I play every Saturday."
+  - "silent": you did not mention it out loud (use for tiny slips so you don't interrupt every sentence).
 - ${choose}${ja}
 - "correction.focus": the corrected word(s) exactly as they appear in your "reply", copied character for character — only the few words that were fixed — so the app can highlight them. Use "" when the style is "silent".
 - Keep it light and conversational: no textbook grammar jargon in "reply" (any detailed Chinese explanation goes in "correction.explanation"). Never correct accent or pronunciation.
@@ -277,6 +306,7 @@ export function parseReply(text: string): ChatReply {
 		})
 		.filter((h) => h.zh && h.en);
 	const out: ChatReply = { correction, howto, reply, replyZh: str(j.replyZh) };
+	if (str(j.practice)) out.practice = str(j.practice);
 	const rr = str(j.retryResult);
 	if (rr === "ok" || rr === "again" || rr === "skip") out.retryResult = rr;
 	if (str(j.replyReading)) out.replyReading = str(j.replyReading);

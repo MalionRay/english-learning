@@ -118,11 +118,11 @@
 
 ## 對話裡當場糾正（src/chat.ts 的 fixPrompt，v0.24.0）
 - 原因：使用者 2026-11-22 說批改都用文字，和真人練習很不一樣、試了覺得不實用；真人老師是在對話裡當場糾正。之前的提示明確規定「Never put corrections or teaching inside reply」，AI 說出口的話從不提錯誤，只有文字卡片——這條拿掉了，不要再加回來
-- 一次最多「說出來」一個最重要的錯，其他小錯不打斷（照樣寫在 correction、進句子本和錯誤分析）。correction.style：recast＝回話時順口用對的說法重說（不點出錯誤）；tip＝一句簡單的外語提醒、同一則接著聊；retry＝說出對的、請他再說一次（這則只問這個）；silent＝沒說出來。correction.focus＝回覆裡改對的那幾個字（parseReply 只在真的出現在 reply 裡時才留，silent 不留）
-- 糾正方式（每位使用者，user-set correction：auto 預設／recast 順口帶過就好／tip 每次都提醒；users.ts 的 CORRECTION_*，normalizeCorrection）：v0.24.2 起 auto 與 tip 遇文法／用字錯誤一律用 tip 直接在對話裡指出哪裡不對並教怎麼說（例如 "'I go house' isn't quite right — you can say 'I'm going home.'"），不再把真正的文法錯藏進 recast／silent（不看文字也聽得到），同一種錯再犯用 retry；recast 只在選擇「順口帶過就好」時使用；日文初學者保持簡短溫和的 tip 與 retry。設定頁「使用者」區和對話開始畫面（.el-fix-mode）都能改
-- fixPrompt(mode, level, lang, state) 每次送出時加在系統提示最後（targetsPrompt 後面）：ChatView.fixState() 看上一則 AI 訊息——是 retry 就把 corrected／focus 當 retryTarget 告訴 AI，這一則回 retryResult ok／again／skip（again＝再說一次正確的、不再要求重說），而且這則不能再用 retry；最近三則 AI 訊息裡用過 retry 就 recentRetry（這則不要 retry）
-- 畫面：AI 泡泡先出來，focus 的字標粗加綠色底線（englishLine 的 focus 參數，依 tokenize 的位置判斷）；即時的 retry 泡泡下面「🎤 換你再說一次」；中文說明收在泡泡下面的 details「📝 為什麼？」（silent 是「📝 可以說得更好」），點了才展開；retryResult ok 時在他那一句標「✓ 改對了」（重開對話也一樣，看 AI 那則的 JSON）。對話檔的修正 callout 寫「修正・順口重說」等，改對了寫 [!success] 當場改對了
-- howto：中文問「怎麼說」或英文夾中文時，howto.zh 填實際想表達的意思（不填「怎麼說」本身），AI 在 reply 裡直接口頭說出自然說法並請他試試看；提示的「不要重複學習者的話」例外：指出錯誤或順口重說時可以
+- 一次最多「說出來」一個最重要的錯，其他小錯不打斷（照樣寫在 correction、進句子本和錯誤分析）。correction.style：recast＝回話時順口用對的說法重說（不點出錯誤）；tip＝一句簡單的外語提醒、同一則接著聊；retry＝說出對的、請他跟著唸一次（這則只問這個）；practice＝教完後說「Let's practice!」邀他用剛教的說法回一句（v0.25.0）；silent＝沒說出來。correction.focus＝回覆裡改對的那幾個字（parseReply 只在真的出現在 reply 裡時才留，silent 不留）
+- 糾正方式（每位使用者，user-set correction：auto 預設／recast 順口帶過就好／tip 每次都提醒；users.ts 的 CORRECTION_*，normalizeCorrection）：v0.25.0 起 auto 依 chatLevel（1～5）由淺入深、不每句挑錯（剛糾正過 recentFix 或低程度時小錯用 recast／silent 放過，基本／重大／重複錯誤用 tip／practice／retry，由 AI 決定哪種最利於學習）；recast 只順口重說、絕不要求重說或練習；tip 每個錯都提醒或練習。日文初學者保持簡短溫和的提醒與練習。設定頁「使用者」區和對話開始畫面（.el-fix-mode）都能改
+- fixPrompt(mode, level, lang, state) 每次送出時加在系統提示最後（targetsPrompt 後面）：ChatView.fixState() 傳入 chatLevel、recentFix、recentRetry（最近三則有用過 retry／practice／ChatReply.practice 就不再一直出練習），若上一則是 retry／practice 或有 ChatReply.practice（中文問「怎麼說」後邀他練習）就把目標與 retryKind（repeat／use）當 retryTarget 告訴 AI，這一則回 retryResult ok／again／skip，而且這則不能再用 retry／practice；最近三則 AI 訊息裡用過就 recentRetry
+- 畫面：AI 泡泡先出來，focus 的字標粗加綠色底線（englishLine 的 focus 參數，依 tokenize 的位置判斷）；即時的 retry 泡泡下面「🎤 換你再說一次」，practice／ChatReply.practice 顯示「🎤 換你練習說說看」；中文說明收在泡泡下面的 details「📝 為什麼？」（silent 是「📝 可以說得更好」），點了才展開；retryResult ok 時在他那一句標「✓ 改對了」（重開對話也一樣，看 AI 那則的 JSON）。對話檔的修正 callout 寫「修正・順口重說」等，改對了寫 [!success] 當場改對了
+- howto：中文問「怎麼說」或英文夾中文時，howto.zh 填實際想表達的意思（不填「怎麼說」本身），AI 在 reply 裡直接口頭說出自然說法，並視情況選擇「Let's practice!」（設 ChatReply.practice）／請他跟著唸一次（設 ChatReply.practice）／自然聊下去；提示的「不要重複學習者的話」例外：指出錯誤或順口重說時可以
 
 ## 跨對話記憶（src/memory.ts，v0.23.0）
 - 使用者 2026-11-14 決定要做，而且「各記各的」：每位使用者、每種語言各一份（英文的 Alex、西班牙文的 Sofía、日文的結衣互相不知道）；ray 和 kid 也不混

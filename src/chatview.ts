@@ -871,12 +871,21 @@ export class ChatView extends ItemView {
 		}
 	}
 
-	/** 這次回覆時的糾正狀態：上一則 AI 請他再說一次（這一句可能就是重說）、最近三則裡才請過。 */
+	/** 這次回覆時的糾正狀態：上一則請他再說一次或練習（這一句可能就是練習）、最近剛練過或剛糾正過、目前對話程度。 */
 	private fixState(): FixState {
 		const models = this.messages.filter((m) => m.role === "model").map((m) => parseReply(m.text));
-		const last = models[models.length - 1]?.correction;
-		if (last?.style === "retry") return { retryTarget: last.corrected, retryFocus: last.focus };
-		return models.slice(-3).some((r) => r.correction?.style === "retry") ? { recentRetry: true } : {};
+		const chatLevel = this.levelEstimate().level;
+		const lastReply = models[models.length - 1];
+		const last = lastReply?.correction;
+		const recentRetry = models.slice(-3).some((r) => r.correction?.style === "retry" || r.correction?.style === "practice" || !!r.practice);
+		const recentFix = last?.style === "tip" || last?.style === "retry" || last?.style === "practice" || !!lastReply?.practice;
+		if (last?.style === "retry" || last?.style === "practice") {
+			return { retryTarget: last.corrected, retryFocus: last.focus, retryKind: last.style === "practice" ? "use" : "repeat", recentRetry, recentFix, chatLevel };
+		}
+		if (lastReply?.practice) {
+			return { retryTarget: lastReply.practice, retryKind: "use", recentRetry, recentFix, chatLevel };
+		}
+		return { ...(recentRetry ? { recentRetry: true } : {}), ...(recentFix ? { recentFix: true } : {}), chatLevel };
 	}
 
 	/** 糾正與「怎麼說」都記進句子本（同一句不重複）。 */
@@ -908,6 +917,7 @@ export class ChatView extends ItemView {
 			const b = list.createDiv({ cls: "el-bubble el-bubble-ai" });
 			this.englishLine(b, r.reply, r.replyZh, true, { reading: r.replyReading, romaji: r.replyRomaji }, r.correction?.focus);
 			if (reply && r.correction?.style === "retry") b.createDiv({ cls: "el-chat-retry", text: "🎤 換你再說一次" });
+			else if (reply && (r.correction?.style === "practice" || r.practice)) b.createDiv({ cls: "el-chat-retry", text: "🎤 換你練習說說看" });
 			if (r.correction) {
 				const c = r.correction;
 				const box = list.createEl("details", { cls: "el-chat-box el-chat-fix" });
