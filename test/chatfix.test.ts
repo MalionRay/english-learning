@@ -3,7 +3,7 @@
 import "./helpers/dom";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatSystemPrompt, convBlock, fixPrompt, focusRange, parseReply } from "../src/chat";
+import { chatSystemPrompt, convBlock, fixPrompt, focusRange, parseReply, voiceTurn } from "../src/chat";
 import { ChatView } from "../src/chatview";
 import { CORRECTION_DEFAULT, normalizeCorrection, replayUsers } from "../src/users";
 import { makeApp, NO_MEMORY } from "./helpers/app";
@@ -21,7 +21,10 @@ test("提示：不再規定糾正只能寫在文字卡片；回覆格式有 styl
 		assert.match(s, /except when pointing out a mistake or saying a corrected version back/, lang);
 		assert.match(s, /do NOT put "怎麼說" itself as the phrase/, lang);
 		assert.match(s, /Let's practice/, lang);
+		assert.match(s, /addressing them as "you"|using "you"/, lang);
 	}
+	assert.match(voiceTurn("en"), /NEVER romanize them.*in-sui-ji/);
+	assert.match(voiceTurn("ja"), /Japanese in normal Japanese script/);
 });
 
 test("糾正的指示：依程度由簡單的慢慢加強、不每句挑錯，並由 AI 選用練習或跟著唸", () => {
@@ -29,7 +32,7 @@ test("糾正的指示：依程度由簡單的慢慢加強、不每句挑錯，�
 	assert.match(low, /Do NOT correct every single mistake/);
 	assert.match(low, /start gentle and simple/);
 	assert.match(low, /Keep corrections warm, short, and encouraging/);
-	assert.match(low, /"practice" \(teach it, say "Let's practice!"/);
+	assert.match(low, /"practice" \(say how they should say it, say "Let's practice!"/);
 	assert.doesNotMatch(low, /previous reply/);
 	const high = fixPrompt("auto", "adult", "en", { chatLevel: 4 });
 	assert.match(high, /gradually raise the bar/);

@@ -21,6 +21,8 @@ test("對話檔可重建歷史（含 -- 字元）", () => {
 	assert.equal(msgs[1].text, "a -- b");
 	const turns = historyTurns(msgs);
 	assert.deepEqual(turns.map((t) => t.role), ["user", "model", "user", "model"]);
+	const mixed = convBlock({ role: "user", text: "Today I spend all of time to wash my 飲水機.", ts: "4", voice: true });
+	assert.match(mixed, /-->\n\n\*\*You 🎤:\*\* Today I spend all of time to wash my 飲水機\./, "註解後空一行，閱讀檢視才看得到說出的中英混雜紀錄");
 });
 
 test("句子本：去重與移除", () => {

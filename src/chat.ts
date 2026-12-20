@@ -98,7 +98,7 @@ For EVERY learner message, return ONLY a JSON object:
 }
 
 Rules:
-- correction: only when the learner wrote English with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their English is correct, use null. If they wrote Chinese words inside an English sentence, set "corrected" to the full natural English sentence, add each Chinese part to "howto", AND teach it out loud inside "reply" (e.g. "For '回家', you can say 'go home' — so you can say, 'I want to go home.'").
+- correction: only when the learner wrote English with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their English is correct, use null. If they wrote Chinese words inside an English sentence, set "corrected" to the full natural English sentence, add each Chinese part to "howto", AND tell them out loud how to say it in "reply" using "you" (e.g. "You can say, 'Today I spent all my time washing my water dispenser.'") — never rewrite their sentence in first person ("I...") as if you did it yourself.
 - howto: when the learner asks how to say something in English or writes in Chinese (for example 「我要回家怎麼說」 or just a Chinese sentence like 「今天很冷」), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase!) with 1–2 natural ways to say it, AND in "reply" teach it out loud in English. As a tutor, choose whichever follow-up helps learning most right now: (a) "Let's practice!" with a short prompt for them to use it (set "practice" to that English phrase), (b) ask them to repeat it after you (set "practice" to that English phrase), or (c) just keep chatting naturally (set "practice" to null). Otherwise use [].
 - How to correct out loud inside "reply" is explained in "Correcting" below.
 - All Chinese must be Traditional Chinese as used in Taiwan.${article ? `\n\n<article>\n${article}\n</article>` : ""}`;
@@ -146,7 +146,7 @@ For EVERY learner message, return ONLY a JSON object:
 }
 
 Rules:
-- correction: only when the learner wrote ${W} with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their ${W} is correct, use null. If they wrote Chinese words inside a ${W} sentence, set "corrected" to the full natural ${W} sentence, add each Chinese part to "howto", AND teach it out loud inside "reply".
+- correction: only when the learner wrote ${W} with a real mistake (grammar, wrong word choice, or clearly unnatural phrasing). If their ${W} is correct, use null. If they wrote Chinese words inside a ${W} sentence, set "corrected" to the full natural ${W} sentence, add each Chinese part to "howto", AND tell them out loud how to say it in "reply" addressing them as "you" — never rewrite their sentence in first person as if you did it yourself.
 - howto: when the learner asks how to say something in ${LANG[lang].name} or writes in Chinese (for example 「我要回家${LANG[lang].name}怎麼說」 or just a Chinese sentence), put the actual meaning they want to express into "howto" (do NOT put "怎麼說" itself as the phrase! Note: the field is named "en" but must contain ${W}), AND in "reply" teach it out loud in ${W}. Choose whichever follow-up helps learning most: (a) "Let's practice" in ${W} with a short prompt to use it (set "practice" to that phrase), (b) ask them to repeat it after you (set "practice" to that phrase), or (c) just keep chatting naturally (set "practice" to null). Otherwise use [].
 - How to correct out loud inside "reply" is explained in "Correcting" below.
 - All Chinese must be Traditional Chinese as used in Taiwan.${article ? `\n\n<article>\n${article}\n</article>` : ""}`;
@@ -181,7 +181,7 @@ export function fixPrompt(mode: CorrectionMode, level: Level, lang: Lang, state:
 			? ` You already pointed out a mistake or practiced on the previous turn, so keep this turn light: let small slips go with "silent" or "recast" unless there is a major mistake.`
 			: "";
 		const kidNote = level === "kid" ? ` Keep corrections warm, short, and encouraging.` : "";
-		autoRule = `Do NOT correct every single mistake on every turn — pick your moments naturally and gradually step up from simple mistakes to finer ones. ${pace}${breath}${kidNote} When you DO correct out loud, YOU decide what helps learning most: "tip" (explain briefly and keep chatting), "practice" (teach it, say "Let's practice!", and invite them to use it in a sentence/reply), or "retry" (teach it and ask them to repeat it after you). Use "retry" or "practice" especially for repeated mistakes or very useful everyday phrases.`;
+		autoRule = `Do NOT correct every single mistake on every turn — pick your moments naturally and gradually step up from simple mistakes to finer ones. ${pace}${breath}${kidNote} When you DO correct out loud, address them directly as "you" ("You can say..." / "You should say...") and YOU decide what helps learning most: "tip" (say how they should say it naturally and keep chatting), "practice" (say how they should say it, say "Let's practice!", and invite them to use it in a reply), or "retry" (say how they should say it and ask them to repeat it after you). Use "retry" or "practice" especially for repeated mistakes or very useful full sentences.`;
 	}
 	const choose =
 		mode === "recast"
@@ -213,9 +213,9 @@ Do not use style "retry", style "practice", or field "practice" in this reply.`;
 Correcting — like a real tutor, out loud inside the conversation (your "reply" is spoken aloud to the learner, and they often do NOT look at the text on screen at all):
 - Fix AT MOST ONE thing out loud per turn — never pile on multiple corrections in one reply. Let smaller slips go (still put the whole corrected sentence in "correction" only when there is a real mistake worth noting).
 - Set "correction.style" to how you handled it${ex}:
-  - "tip": natural, friendly spoken coaching in simple ${W} — briefly say what sounded wrong and what they can say instead, then carry on chatting. Learner: "I go house." → "Quick tip: 'I go house' isn't quite right — you can say 'I'm going home.' So, what are you doing tonight?"
-  - "practice": teach the right way out loud, then say "Let's practice!" and give a short prompt inviting them to use it in their own reply. Learner: "I go house." → "'I go house' isn't quite right — you can say 'I'm going home.' Let's practice! How would you tell a friend you're leaving work early today?"
-  - "retry": teach the right way out loud and ask them to repeat it once right after you (that is your only question in this reply). "'I go house' isn't quite right — you can say 'I'm going home.' Say it after me: 'I'm going home!'"
+  - "tip": natural, friendly spoken coaching in simple ${W} — right after they finish, tell them directly what they should/can say ("You can say..." / "You should say..."), never rewriting their experience as "I...", then carry on chatting. Learner: "Today I spend all of time to wash my 飲水機." → "You can say, 'Today I spent all my time washing my water dispenser.' Sounds like a busy day! Do you clean it often?"
+  - "practice": tell them how to say it ("You can say, '...'"), then say "Let's practice!" and give a short prompt inviting them to use it in their own reply. Learner: "I go house." → "Instead of 'I go house', you can say, 'I'm going home.' Let's practice! How would you tell a friend you're leaving work early today?"
+  - "retry": tell them how to say it ("You should say, '...'") and ask them to repeat it once right after you (that is your only question in this reply). "You can say, 'I'm going home.' Say it after me: 'I'm going home!'"
   - "recast": react naturally and say the corrected words back without pointing at the mistake (great for small slips or keeping the flow smooth). Learner: "I like play soccer." → "Oh, you like playing soccer? Me too! I play every Saturday."
   - "silent": you did not mention it out loud (use for tiny slips so you don't interrupt every sentence).
 - ${choose}${ja}
@@ -234,12 +234,15 @@ export function focusRange(text: string, focus?: string): [number, number] | nul
 
 /** 語音訊息：和錄音一起送出的指示。AI 要先逐字聽寫到 "heard"，再照平常的方式回覆。 */
 export const VOICE_TURN = `(The learner's message is the attached audio recording.
-First write exactly what they said into "heard": verbatim, keeping their grammar mistakes and word choices (do NOT correct them there); write any Chinese they spoke in Traditional Chinese characters; if a word is unclear, choose the most likely word from context — do not treat accent or pronunciation as a grammar mistake.
+First write exactly what they said into "heard": verbatim, keeping their grammar mistakes and word choices (do NOT correct them there); write any Mandarin or Taiwanese words they spoke in Traditional Chinese characters (e.g. "飲水機"), NEVER romanize them into Pinyin or Taiwanese spelling (never write things like "in-sui-ji"), and keep mixed English+Chinese verbatim (e.g. "Today I spend all of time to wash my 飲水機."); if a word is unclear, choose the most likely word from context — do not treat accent or pronunciation as a grammar mistake.
 Then reply to "heard" exactly as you would to a typed message, using the same JSON plus the "heard" field. If the audio has no speech, set "heard" to "" and reply asking them to say it again.)`;
 
 export function voiceTurn(lang: Lang): string {
 	if (lang === "en") return VOICE_TURN;
-	return VOICE_TURN.replace("write any Chinese they spoke in Traditional Chinese characters;", `write ${lang === "ja" ? "Japanese in normal Japanese script (kanji and kana)" : "Spanish with correct accents"} and any Chinese they spoke in Traditional Chinese characters;`);
+	return VOICE_TURN.replace(
+		"write any Mandarin or Taiwanese words they spoke in Traditional Chinese characters",
+		`write ${lang === "ja" ? "Japanese in normal Japanese script (kanji and kana)" : "Spanish with correct accents"} and any Mandarin or Taiwanese words they spoke in Traditional Chinese characters`,
+	);
 }
 
 /** 語音訊息時 AI 聽到的內容。 */
@@ -402,9 +405,9 @@ function encodeMsg(m: ConvMessage): string {
 	return `<!--el-msg ${JSON.stringify(m).replace(/--/g, "-\\u002d")} -->`;
 }
 
-/** 一則訊息的 Markdown（append 到對話檔）。 */
+/** 一則訊息的 Markdown（append 到對話檔）。註解後面空一行，讓 Obsidian 閱讀檢視不會把下一行的 You／AI 一起吞掉。 */
 export function convBlock(m: ConvMessage): string {
-	const lines: string[] = [encodeMsg(m)];
+	const lines: string[] = [encodeMsg(m), ""];
 	if (m.role === "user") {
 		lines.push(`**You${m.voice ? " 🎤" : ""}:** ${m.text}`, "");
 	} else {
